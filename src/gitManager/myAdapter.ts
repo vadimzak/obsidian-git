@@ -117,14 +117,7 @@ export class MyAdapter {
                 this.indexmtime = now;
                 // this.adapter.writeBinary(path, data);
             } else {
-                const file = this.vault.getAbstractFileByPath(path);
-                if (file instanceof TFile) {
-                    return this.vault.modifyBinary(file, binaryData);
-                } else if (!this.isHiddenPath(path)) {
-                    await this.vault.createBinary(path, binaryData);
-                } else {
-                    return this.adapter.writeBinary(path, binaryData);
-                }
+                return this.adapter.writeBinary(path, binaryData);
             }
         }
     }

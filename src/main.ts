@@ -805,7 +805,8 @@ export default class ObsidianGit extends Plugin {
             this.settings.syncMethod == "reset" &&
             this.settings.pullBeforePush
         ) {
-            await this.pull();
+            const pullSuccessful = await this.pull();
+            if (pullSuccessful === false) return;
         }
 
         const commitSuccessful = await this.commit({
@@ -822,7 +823,8 @@ export default class ObsidianGit extends Plugin {
             this.settings.syncMethod != "reset" &&
             this.settings.pullBeforePush
         ) {
-            await this.pull();
+            const pullSuccessful = await this.pull();
+            if (pullSuccessful === false) return;
         }
 
         if (!this.settings.disablePush) {
