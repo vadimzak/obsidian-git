@@ -328,3 +328,15 @@ export function spawnAsync(
         });
     });
 }
+
+/**
+ * `pull()` returns the number of files pulled (0 = up to date, > 0 =
+ * changes applied) or `false` on failure. A commit/push must never follow
+ * a failed pull — a partial checkout would otherwise get committed and
+ * pushed as if it were a real edit. Keep this as a named, tested predicate
+ * rather than an inline `=== false` so a future `pull()` failure mode
+ * (e.g. returning `undefined`) doesn't silently bypass the guard.
+ */
+export function didPullFail(pullResult: false | number): boolean {
+    return pullResult === false;
+}
