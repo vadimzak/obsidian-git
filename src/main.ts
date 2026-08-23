@@ -1640,6 +1640,25 @@ I strongly recommend to use "Source mode" for viewing the conflicted files. For 
         }
         console.error(`${this.manifest.id}:`, error.stack);
         this.statusBar?.displayMessage(error.message.toLowerCase(), timeout);
+        this.persistError(error).catch((e) =>
+            console.error(`${this.manifest.id}: failed to persist error log`, e)
+        );
+    }
+
+    private static readonly ERROR_LOG_MAX_LINES = 200;
+
+    private async persistError(error: Error): Promise<void> {
+        const logPath = `${this.manifest.dir}/sync-errors.log`;
+        const line = `${new Date().toISOString()} ${error.message}`;
+        const adapter = this.app.vault.adapter;
+        const existing = (await adapter.exists(logPath))
+            ? await adapter.read(logPath)
+            : "";
+        const lines = [...existing.split("\n").filter(Boolean), line];
+        await adapter.write(
+            logPath,
+            lines.slice(-ObsidianGit.ERROR_LOG_MAX_LINES).join("\n") + "\n"
+        );
     }
 
     log(...data: unknown[]) {
