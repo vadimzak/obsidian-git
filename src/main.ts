@@ -43,6 +43,7 @@ import type {
     UnstagedFile,
 } from "./types";
 import { GitOperation, mergeSettingsByPriority, NoNetworkError } from "./types";
+import { didPullFail } from "./utils";
 import DiffView from "./ui/diff/diffView";
 import SplitDiffView from "./ui/diff/splitDiffView";
 import HistoryView from "./ui/history/historyView";
@@ -805,7 +806,8 @@ export default class ObsidianGit extends Plugin {
             this.settings.syncMethod == "reset" &&
             this.settings.pullBeforePush
         ) {
-            await this.pull();
+            const pullSuccessful = await this.pull();
+            if (didPullFail(pullSuccessful)) return;
         }
 
         const commitSuccessful = await this.commit({
@@ -822,7 +824,8 @@ export default class ObsidianGit extends Plugin {
             this.settings.syncMethod != "reset" &&
             this.settings.pullBeforePush
         ) {
-            await this.pull();
+            const pullSuccessful = await this.pull();
+            if (didPullFail(pullSuccessful)) return;
         }
 
         if (!this.settings.disablePush) {
@@ -1638,6 +1641,48 @@ I strongly recommend to use "Source mode" for viewing the conflicted files. For 
         }
         console.error(`${this.manifest.id}:`, error.stack);
         this.statusBar?.displayMessage(error.message.toLowerCase(), timeout);
+        this.queueErrorLogWrite(error);
+    }
+
+    private static readonly ERROR_LOG_MAX_ENTRIES = 200;
+    private errorLogQueue: Promise<void> = Promise.resolve();
+
+    /**
+     * Chains onto the in-flight write instead of racing a fresh
+     * read-modify-write, so concurrent failures (e.g. an auto-pull and an
+     * auto-push erroring around the same time) don't clobber each other.
+     */
+    private queueErrorLogWrite(error: Error): void {
+        if (!this.manifest.dir) return;
+        const logPath = `${this.manifest.dir}/sync-errors.log`;
+        const entry = JSON.stringify({
+            time: new Date().toISOString(),
+            message: error.message,
+            stack: error.stack,
+        });
+        this.errorLogQueue = this.errorLogQueue
+            .then(() => this.appendErrorLogEntry(logPath, entry))
+            .catch((e) =>
+                console.error(
+                    `${this.manifest.id}: failed to persist error log`,
+                    e
+                )
+            );
+    }
+
+    private async appendErrorLogEntry(
+        logPath: string,
+        entry: string
+    ): Promise<void> {
+        const adapter = this.app.vault.adapter;
+        const existing = (await adapter.exists(logPath))
+            ? await adapter.read(logPath)
+            : "";
+        const entries = [...existing.split("\n").filter(Boolean), entry];
+        await adapter.write(
+            logPath,
+            entries.slice(-ObsidianGit.ERROR_LOG_MAX_ENTRIES).join("\n") + "\n"
+        );
     }
 
     log(...data: unknown[]) {
