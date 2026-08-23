@@ -117,6 +117,18 @@ export class MyAdapter {
                 this.indexmtime = now;
                 // this.adapter.writeBinary(path, data);
             } else {
+                // Deliberately bypasses Vault.modifyBinary/createBinary: on
+                // Android those throw for files that are open/cached mid
+                // checkout, which was leaving the working tree silently
+                // stale after the ref had already advanced (see PR history
+                // on this branch). Tradeoff: if the target file is open in
+                // an editor, the raw write doesn't refresh that editor's
+                // in-memory buffer, so a subsequent keystroke/autosave in
+                // that same file could overwrite the checked-out content.
+                // Accepted for now — this plugin ships to vault(s) where
+                // Obsidian mobile is a read-only surface (see tor-vault
+                // ADR 0006); revisit with an explicit editor-buffer
+                // refresh if that assumption ever changes.
                 return this.adapter.writeBinary(path, binaryData);
             }
         }
